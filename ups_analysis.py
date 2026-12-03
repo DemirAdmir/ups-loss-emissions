@@ -146,15 +146,9 @@ def prepare_ups(path, min_kw, out, config="min", mode="lowest", only_vfi=False):
     for L in LOADS:
         d[f"eff_{L}"] = to_decimal(df[cmap[f"eff_{L}"]])
 
-    # Product families: same manufacturer + identical efficiency curve + rating
-    # are listed as several model numbers; keep one representative.
-    key = ["manufacturer", "rated_kW"] + [f"eff_{L}" for L in LOADS]
-    before = len(d)
+    effcols = [f"eff_{L}" for L in LOADS]
     d = d.drop_duplicates(subset=["manufacturer", "model"])
     flow.append(("One record per manufacturer + model", len(d)))
-    n_family = len(d) - len(d.drop_duplicates(subset=key))
-    d = d.drop_duplicates(subset=key)
-    flow.append(("Collapse identical product families", len(d)))
 
     # Validity: 0 < eta <= 1 ; invalid values are set missing, never imputed.
     invalid = 0
@@ -162,6 +156,18 @@ def prepare_ups(path, min_kw, out, config="min", mode="lowest", only_vfi=False):
         bad = (d[f"eff_{L}"] <= 0) | (d[f"eff_{L}"] > 1)
         invalid += int(bad.sum())
         d.loc[bad, f"eff_{L}"] = np.nan
+    # Drop records with no data for the selected mode/configuration BEFORE
+    # collapsing families, so empty records are not merged with each other.
+    d = d[d[effcols].notna().any(axis=1)]
+    flow.append(("With at least one valid efficiency value", len(d)))
+
+    # Product families: same manufacturer + rating + identical efficiency curve
+    # are listed as several model numbers; keep one representative.
+    key = ["manufacturer", "rated_kW"] + effcols
+    n_family = len(d) - len(d.drop_duplicates(subset=key))
+    d = d.drop_duplicates(subset=key)
+    flow.append(("Collapse identical product families", len(d)))
+
     if only_vfi:
         # Keep products that offer a VFI (double-conversion) normal mode; with
         # --mode lowest their efficiencies are then measured in that mode.
@@ -170,9 +176,6 @@ def prepare_ups(path, min_kw, out, config="min", mode="lowest", only_vfi=False):
     if min_kw > 0:
         d = d[d["rated_kW"] >= min_kw]
         flow.append((f"Rated output >= {min_kw} kW", len(d)))
-    effcols = [f"eff_{L}" for L in LOADS]
-    d = d[d[effcols].notna().any(axis=1)]
-    flow.append(("With at least one valid efficiency value", len(d)))
     complete = d.dropna(subset=effcols)
     flow.append(("Complete at all four load levels", len(complete)))
 
