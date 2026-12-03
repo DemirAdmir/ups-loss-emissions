@@ -129,7 +129,7 @@ M=E_\mathrm{loss}\,\mathit{EF}\,\frac{0.453592}{1000}, \label{eq:emis}
 where $\mathit{EF}$ is the eGRID rate in lb/MWh and 0.453592 converts pounds to kilograms. The factor is applied only to the conversion loss, not to the energy delivered to the protected load, which would be consumed with or without the UPS.
 
 \subsection{Statistical Analysis}
-Differences between load points were tested on the complete-case sample with the Friedman test \cite{friedman}, with Kendall's $W$ as effect size \cite{kendall}. Pairwise comparisons used the Wilcoxon signed-rank test \cite{wilcoxon} with Holm correction \cite{holm}, reporting the median paired difference and the matched-pairs rank-biserial correlation $r$. Data extraction, cleaning, transformation and analysis were carried out by the authors in Python, and all results were checked against the exported result tables. The code is available at \url{https://github.com/DemirAdmir/ups-loss-emissions}.
+Differences between load points were tested on the complete-case sample with the Friedman test \cite{friedman}, with Kendall's $W$ as effect size \cite{kendall}. Pairwise comparisons used the Wilcoxon signed-rank test \cite{wilcoxon} with Holm correction \cite{holm}, reporting the median paired difference and the matched-pairs rank-biserial correlation $r$. Data extraction, cleaning, transformation and analysis were carried out by the authors in Python, and all results were checked against the exported result tables. The code is available online \cite{code}.
 
 \subsection{Sensitivity Analyses}
 The analysis was repeated for (i) all products regardless of mode and rating, (ii) VFI-capable products of all ratings, (iii) the highest input-dependency mode (typically an eco or bypass mode) of VFI-capable products of at least 10 kW, and (iv) the maximum tested configuration. Non-baseload emission rates were applied as an alternative to total-output rates. Changes in critical load or operating hours scale all losses linearly through \eqref{eq:loss} and \eqref{eq:energy} and are therefore not reported separately.
@@ -263,7 +263,7 @@ The authors designed the study and carried out the data extraction, cleaning and
 
 \IEEEtriggeratref{8}
 \begin{thebibliography}{00}
-\bibitem{ghgscope2} World Resources Institute, ``GHG Protocol Scope 2 guidance,'' Washington, DC, USA, 2015.
+\bibitem{ghgscope2} M. Sotos, ``GHG Protocol Scope 2 guidance,'' World Resources Institute, Washington, DC, USA, 2015.
 \bibitem{ghosh} T. Ghosh, W. W. Ingwersen, M. Jamieson, T. R. Hawkins, S. Cashman, T. Hottle, A. Carpenter, and K. Richa, ``Derivation and assessment of regional electricity generation emission factors in the USA,'' \textit{Int. J. Life Cycle Assess.}, vol. 28, pp. 156--171, 2023, doi: 10.1007/s11367-022-02113-1.
 \bibitem{moreno} A. Moreno-Mu\~noz, J. J. G. de la Rosa, J. M. Flores-Arias, F. J. Bellido-Outerino, and A. Gil-de-Castro, ``Energy efficiency criteria in uninterruptible power supply selection,'' \textit{Applied Energy}, vol. 88, no. 4, pp. 1312--1321, 2011, doi: 10.1016/j.apenergy.2010.08.017.
 \bibitem{moura} P. Moura, C. Nuttall, B. Harrison, C. Jehle, and A. T. de Almeida, ``Energy savings potential of uninterruptible power supplies in European Union,'' \textit{Energy Efficiency}, vol. 9, pp. 993--1013, 2016, doi: 10.1007/s12053-015-9406-7.
@@ -276,6 +276,7 @@ The authors designed the study and carried out the data extraction, cleaning and
 \bibitem{kendall} M. G. Kendall and B. Babington Smith, ``The problem of $m$ rankings,'' \textit{Ann. Math. Statist.}, vol. 10, no. 3, pp. 275--287, 1939.
 \bibitem{wilcoxon} F. Wilcoxon, ``Individual comparisons by ranking methods,'' \textit{Biometrics Bull.}, vol. 1, no. 6, pp. 80--83, 1945.
 \bibitem{holm} S. Holm, ``A simple sequentially rejective multiple test procedure,'' \textit{Scand. J. Statist.}, vol. 6, no. 2, pp. 65--70, 1979.
+\bibitem{code} A. Demir and M. Duerod, ``ups-loss-emissions: Analysis code for UPS conversion losses and regional emissions,'' GitHub repository, 2026. [Online]. Available: https://github.com/DemirAdmir/ups-loss-emissions
 \end{thebibliography}
 
 \end{document}
