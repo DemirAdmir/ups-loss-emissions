@@ -195,10 +195,9 @@ P.append(body(
     "single average emission factor is often applied [[Malcolm: verify this claim and add 2–3 sentences on "
     "prior work]] [2]–[4]."))
 P.append(body(
-    "In earlier work [5], the authors [[one sentence: what the ICNT paper analysed (data, method) and its main "
-    "finding]]. The present paper addresses a different question: how the location of an installation, through "
-    "the regional electricity mix, changes the emissions attributable to UPS losses, and how large this "
-    "regional effect is compared with the effects of loading and operating mode."))
+    "This paper therefore asks how the location of an installation, through the regional electricity mix, "
+    "changes the emissions attributable to UPS losses, and how large this regional effect is compared with the "
+    "effects of loading and operating mode."))
 P.append(body(
     "The contributions are: (i) a regional assessment of the emissions attributable to UPS losses across eGRID "
     "subregions chosen by a predefined rule; (ii) a comparison of this regional effect with the effects of "
@@ -212,11 +211,11 @@ P.append(h1("Data Sources"))
 P.append(h2("ENERGY STAR UPS Data"))
 P.append(body(
     "The ENERGY STAR Certified Uninterruptible Power Supplies dataset (dataset identifier ifxy-2uty) was "
-    "downloaded on 3 December 2026 and contained 911 records [6]. For each product it reports the efficiency "
-    "measured at 25, 50, 75 and 100% of rated output under the ENERGY STAR test method [7], separately for the "
+    "downloaded on 3 December 2026 and contained 911 records [5]. For each product it reports the efficiency "
+    "measured at 25, 50, 75 and 100% of rated output under the ENERGY STAR test method [6], separately for the "
     "minimum and maximum tested configuration and for the lowest and highest input-dependency normal mode. "
     "Input dependency follows the IEC 62040-3 classification into voltage and frequency independent (VFI), "
-    "voltage independent (VI) and voltage and frequency dependent (VFD) operation [8]. The dataset also reports "
+    "voltage independent (VI) and voltage and frequency dependent (VFD) operation [7]. The dataset also reports "
     "the rated active output power, topology and energy-storage technology."))
 P.append(body(
     "The principal analysis uses the minimum tested configuration and the lowest input-dependency mode, "
@@ -225,9 +224,9 @@ P.append(body(
     "of the size studied would normally use."))
 P.append(h2("eGRID Emission Rates"))
 P.append(body(
-    "Regional emission rates were taken from eGRID2023, revision 2 (June 2025) [9]. The analysis uses the "
+    "Regional emission rates were taken from eGRID2023, revision 2 (June 2025) [8]. The analysis uses the "
     "subregion annual CO_{2}-equivalent (CO_{2}e) total-output emission rate, which EPA recommends for "
-    "location-based estimates of emissions from electricity use [10], and the CO_{2}e non-baseload rate for a "
+    "location-based estimates of emissions from electricity use [9], and the CO_{2}e non-baseload rate for a "
     "sensitivity analysis of avoided emissions. Both are given in lb/MWh. The U.S. average was taken from the "
     "national-level table."))
 P.append(body(
@@ -278,11 +277,11 @@ P.append(body(
     "with or without the UPS."))
 P.append(h2("Statistical Analysis"))
 P.append(body(
-    "Differences between load points were tested on the complete-case sample with the Friedman test [11], with "
-    "Kendall’s *W* as effect size [12]. Pairwise comparisons used the Wilcoxon signed-rank test [13] with Holm "
-    "correction [14], reporting the median paired difference and the matched-pairs rank-biserial correlation "
+    "Differences between load points were tested on the complete-case sample with the Friedman test [10], with "
+    "Kendall’s *W* as effect size [11]. Pairwise comparisons used the Wilcoxon signed-rank test [12] with Holm "
+    "correction [13], reporting the median paired difference and the matched-pairs rank-biserial correlation "
     "*r*. Confidence intervals (95%) for the median-based losses and emissions were obtained by a percentile "
-    "bootstrap with 10 000 resamples of products [15]. All calculations were scripted in Python; the code is "
+    "bootstrap with 10 000 resamples of products [14]. All calculations were scripted in Python; the code is "
     "available from the authors [[or: repository link after review]]."))
 P.append(h2("Sensitivity Analyses"))
 P.append(body(
@@ -415,8 +414,6 @@ REFS = [
     "[[Malcolm: peer-reviewed paper on UPS efficiency at partial load]]",
     "[[Malcolm: peer-reviewed paper on UPS sizing, modular or redundant UPS]]",
     "[[Malcolm: peer-reviewed paper on location-based electricity emissions]]",
-    "A. Demir and M. Duerod, [[“Title of the ICNT paper,” in *Proc. ICNT*, year, pp. –, or “submitted” / "
-    "“in press”]].",
     "U.S. Environmental Protection Agency, “ENERGY STAR certified uninterruptible power supplies,” dataset "
     "ifxy-2uty. Accessed: Dec. 3, 2026. [Online]. Available: https://data.energystar.gov/resource/ifxy-2uty",
     "U.S. Environmental Protection Agency, “ENERGY STAR program requirements for uninterruptible power "
