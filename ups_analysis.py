@@ -17,6 +17,8 @@ Optional:
   --alt-hours 6000            Alternative annual operating hours for sensitivity.
   --n-boot 10000              Bootstrap resamples.
   --min-kw 0                  Keep only UPS with rated output >= this (kW).
+  --config min|max            ENERGY STAR tested configuration (default min).
+  --mode lowest|highest       Input-dependency mode (default lowest = most protective).
 
 The script prints the detected column names first. If any detection is wrong,
 edit COLUMN_OVERRIDES below and re-run.
@@ -61,8 +63,26 @@ def find_col(cols, patterns, exclude=()):
     return None
 
 
-def detect_columns(df):
+def detect_columns(df, config="min", mode="lowest"):
     cols = list(df.columns)
+    # Current ENERGY STAR UPS schema (data.energystar.gov, dataset ifxy-2uty):
+    # efficiency_at_{25,50,75,100}_load_{min,max}_config_{lowest,highest}_dependency_ac
+    if any(c.startswith("efficiency_at_25_load_") for c in cols):
+        cfg_long = "minimum" if config == "min" else "maximum"
+        m = {
+            "manufacturer": "brand_name",
+            "model": "model_number",
+            "rated_output": f"active_output_power_rating_{cfg_long}_configuration_w",
+            "topology": "topology_ac",
+            "dependency": "normal_mode_s_input_dependency_characteristic_ac",
+            "storage": "energy_storage_system_technology",
+            "status": None,
+        }
+        for L in LOADS:
+            m[f"eff_{L}"] = f"efficiency_at_{L}_load_{config}_config_{mode}_dependency_ac"
+        m = {k: (v if v in cols or v is None else None) for k, v in m.items()}
+        m.update({k: v for k, v in COLUMN_OVERRIDES.items() if v})
+        return m
     m = {
         "manufacturer": find_col(cols, [r"brand|manufacturer"]),
         "model": find_col(cols, [r"model (number|name)|model$|model"], exclude=[r"family"]),
@@ -91,12 +111,20 @@ def to_decimal(series):
     return np.where(s > 1.0, s / 100.0, s)
 
 
-def prepare_ups(path, min_kw, out):
+def prepare_ups(path, min_kw, out, config="min", mode="lowest"):
     df = pd.read_csv(path) if str(path).lower().endswith(".csv") else pd.read_excel(path)
-    cmap = detect_columns(df)
-    print("\nDetected UPS columns:")
+    cmap = detect_columns(df, config, mode)
+    print(f"\nDetected UPS columns (configuration={config}, input-dependency mode={mode}):")
     for k, v in cmap.items():
         print(f"  {k:13s} -> {v}")
+    # Coverage of every AC load-point efficiency column, to justify the choice above
+    cov = [c for c in df.columns if re.match(r"efficiency_at_\d+_load_.*_ac$", c)]
+    if cov:
+        print("\nNon-missing values per AC efficiency column (of", len(df), "records):")
+        for c in cov:
+            print(f"  {pd.to_numeric(df[c], errors='coerce').notna().sum():6d}  {c}")
+        if cmap.get("dependency"):
+            print("\nInput-dependency classes:\n" + df[cmap["dependency"]].value_counts(dropna=False).to_string())
     missing = [f"eff_{L}" for L in LOADS if not cmap[f'eff_{L}']]
     if missing:
         sys.exit(f"\nCould not find {missing}. All columns are:\n{list(df.columns)}\n"
@@ -111,6 +139,7 @@ def prepare_ups(path, min_kw, out):
         "model": df[cmap["model"]] if cmap["model"] else df.index.astype(str),
         "rated_kW": to_kw(df[cmap["rated_output"]], cmap["rated_output"]) if cmap["rated_output"] else np.nan,
         "topology": df[cmap["topology"]] if cmap["topology"] else "unknown",
+        "dependency": df[cmap["dependency"]] if cmap.get("dependency") else "unknown",
         "storage": df[cmap["storage"]] if cmap["storage"] else "unknown",
     })
     for L in LOADS:
@@ -146,7 +175,7 @@ def prepare_ups(path, min_kw, out):
     d.to_csv(out / "ups_clean_load_specific.csv", index=False)
     complete.to_csv(out / "ups_clean_complete_case.csv", index=False)
 
-    long = complete.melt(id_vars=["manufacturer", "model", "rated_kW", "topology", "storage"],
+    long = complete.melt(id_vars=["manufacturer", "model", "rated_kW", "topology", "dependency", "storage"],
                          value_vars=effcols, var_name="load", value_name="efficiency")
     long["load_fraction"] = long["load"].str.extract(r"(\d+)").astype(int) / 100
     long.drop(columns="load").to_csv(out / "ups_long_format.csv", index=False)
@@ -211,7 +240,7 @@ def stratified(d):
     bins = [0, 1, 3, 10, 50, np.inf]
     labels = ["<1 kW", "1-3 kW", "3-10 kW", "10-50 kW", ">=50 kW"]
     d = d.assign(capacity_group=pd.cut(d["rated_kW"], bins=bins, labels=labels, right=False))
-    for col in ["capacity_group", "topology", "storage"]:
+    for col in ["capacity_group", "topology", "dependency", "storage"]:
         for g, sub in d.groupby(col, observed=True):
             row = {"Stratifier": col, "Group": g, "N (complete)": int(sub[[f'eff_{L}' for L in LOADS]].notna().all(axis=1).sum())}
             for L in LOADS:
@@ -301,13 +330,17 @@ def main():
     ap.add_argument("--alt-hours", type=float, default=6000)
     ap.add_argument("--n-boot", type=int, default=10000)
     ap.add_argument("--min-kw", type=float, default=0)
+    ap.add_argument("--config", choices=["min", "max"], default="min",
+                    help="ENERGY STAR tested configuration (min or max)")
+    ap.add_argument("--mode", choices=["lowest", "highest"], default="lowest",
+                    help="Input-dependency mode: lowest = most protective (e.g. double conversion), highest = most efficient (e.g. eco)")
     ap.add_argument("--seed", type=int, default=2027)
     ap.add_argument("--out", default="results")
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(a.seed)
 
-    d, complete, flow, meta = prepare_ups(a.ups, a.min_kw, out)
+    d, complete, flow, meta = prepare_ups(a.ups, a.min_kw, out, a.config, a.mode)
     if len(complete) < 10:
         sys.exit(f"Only {len(complete)} complete-case products; too few for the planned analysis.")
 
