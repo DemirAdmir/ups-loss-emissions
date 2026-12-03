@@ -6,6 +6,7 @@
 \usepackage{graphicx}
 \usepackage{textcomp}
 \usepackage{xcolor}
+\usepackage{url}
 
 \makeatletter
 \def\ps@IEEEtitlepagestyle{%
@@ -66,6 +67,7 @@ The environmental consequence of these losses depends on location. The same elec
 The contributions are: (i) a regional assessment of the emissions attributable to UPS losses across eGRID subregions chosen by a predefined rule; (ii) a comparison of this regional effect with the effects of loading and operating mode, based on certified data for 150 double-conversion products; (iii) a comparison of attributed (total-output) and avoided (non-baseload) emission estimates; and (iv) a reproducible preparation of the public ENERGY STAR UPS data, with sensitivity analyses over product class, rating and tested configuration. The analysis covers operational electricity losses only; manufacturing, batteries, cooling energy and end-of-life are outside its scope.
 
 \section{Data Sources}
+Only publicly available datasets published by a U.S. government agency were used: the ENERGY STAR certification data and the eGRID emission database, both maintained by the U.S. Environmental Protection Agency (EPA). Using certified, publicly reported data instead of individual manufacturers' data sheets keeps the analysis independent of vendor claims and allows it to be reproduced by others.
 
 \subsection{ENERGY STAR UPS Data}
 The ENERGY STAR Certified Uninterruptible Power Supplies dataset (dataset identifier ifxy-2uty) was downloaded on 3 December 2026 and contained 911 records \cite{esdata}. For each product it reports the efficiency measured at 25, 50, 75 and 100\,\% of rated output under the ENERGY STAR test method \cite{esspec}, separately for the minimum and maximum tested configuration and for the lowest and highest input-dependency normal mode. Input dependency follows the IEC 62040-3 classification into voltage and frequency independent (VFI), voltage independent (VI) and voltage and frequency dependent (VFD) operation \cite{iec62040}. The dataset also reports the rated active output power, topology and energy-storage technology.
@@ -127,7 +129,7 @@ M=E_\mathrm{loss}\,\mathit{EF}\,\frac{0.453592}{1000}, \label{eq:emis}
 where $\mathit{EF}$ is the eGRID rate in lb/MWh and 0.453592 converts pounds to kilograms. The factor is applied only to the conversion loss, not to the energy delivered to the protected load, which would be consumed with or without the UPS.
 
 \subsection{Statistical Analysis}
-Differences between load points were tested on the complete-case sample with the Friedman test \cite{friedman}, with Kendall's $W$ as effect size \cite{kendall}. Pairwise comparisons used the Wilcoxon signed-rank test \cite{wilcoxon} with Holm correction \cite{holm}, reporting the median paired difference and the matched-pairs rank-biserial correlation $r$. All calculations were scripted in Python and independently checked against the exported result tables. Code and processed results are available from the first author on request.
+Differences between load points were tested on the complete-case sample with the Friedman test \cite{friedman}, with Kendall's $W$ as effect size \cite{kendall}. Pairwise comparisons used the Wilcoxon signed-rank test \cite{wilcoxon} with Holm correction \cite{holm}, reporting the median paired difference and the matched-pairs rank-biserial correlation $r$. Data extraction, cleaning, transformation and analysis were carried out by the authors in Python, and all results were checked against the exported result tables. The code is available at \url{https://github.com/DemirAdmir/ups-loss-emissions}.
 
 \subsection{Sensitivity Analyses}
 The analysis was repeated for (i) all products regardless of mode and rating, (ii) VFI-capable products of all ratings, (iii) the highest input-dependency mode (typically an eco or bypass mode) of VFI-capable products of at least 10 kW, and (iv) the maximum tested configuration. Non-baseload emission rates were applied as an alternative to total-output rates. Changes in critical load or operating hours scale all losses linearly through \eqref{eq:loss} and \eqref{eq:energy} and are therefore not reported separately.
@@ -255,7 +257,9 @@ The study has limitations. Certified efficiencies come from standardized tests a
 This paper quantified how the location of a UPS installation and its loading affect the emissions caused by conversion losses, using public ENERGY STAR efficiency data and eGRID emission rates. For a 100 kW load served by double-conversion units of at least 10 kW, operation at 25 instead of 75\,\% loading increased annual losses from 38.4 to 48.1 MWh, whereas the emissions from the same losses differed by a factor of 2.9 between the selected U.S. subregions, and non-baseload rates gave higher estimates of avoidable emissions. Efficiency measures for UPS systems should therefore be prioritized and reported with region-specific emission rates, alongside reliability, redundancy and safety requirements. Future work should use measured load profiles, include cooling energy and apply hourly emission factors.
 
 \section*{Acknowledgment}
-The authors used Claude (Anthropic) to assist with language editing and development of analysis code. The authors reviewed and verified all generated or modified material, including data processing, calculations, results, references, and manuscript text, and take full responsibility for the content.
+This research received no external funding. Voltium.ai, the first author's affiliation, did not fund or influence the study design, analysis or conclusions.
+
+The authors designed the study and carried out the data extraction, cleaning and analysis. Claude (Anthropic) was used to assist with language editing and with writing parts of the analysis code. The authors reviewed and verified all code, calculations, results, references and manuscript text, and take full responsibility for the content.
 
 \IEEEtriggeratref{8}
 \begin{thebibliography}{00}
