@@ -14,7 +14,17 @@ x = open(doc_path, encoding="utf-8").read()
 TNR = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>'
 
 
-def run(text, italic=False, bold=False, va=None, fill=False, size=None, tnr=False):
+import os
+REVIEW = os.environ.get("REVIEW") == "1"
+WHO_COLOR = {"malcolm": "CC0000", "both": "00802A"}
+
+
+def who(w):
+    """Colour for a part in the review copy; None in the clean version."""
+    return WHO_COLOR[w] if REVIEW else None
+
+
+def run(text, italic=False, bold=False, va=None, fill=False, size=None, tnr=False, color=None):
     rpr = ""
     if tnr:
         rpr += TNR
@@ -24,6 +34,8 @@ def run(text, italic=False, bold=False, va=None, fill=False, size=None, tnr=Fals
         rpr += "<w:i/><w:iCs/>"
     if fill:
         rpr += '<w:color w:val="FF0000"/>'
+    elif color:
+        rpr += f'<w:color w:val="{color}"/>'
     if size:
         rpr += f'<w:sz w:val="{size}"/><w:szCs w:val="{size}"/>'
     if fill:
@@ -55,13 +67,19 @@ def runs(s, **kw):
     return "".join(out)
 
 
-def para(style, s, jc=None, extra_runs=""):
+def para(style, s, jc=None, extra_runs="", color=None):
     ppr = f'<w:pStyle w:val="{style}"/>' + (f'<w:jc w:val="{jc}"/>' if jc else "")
-    return f"<w:p><w:pPr>{ppr}</w:pPr>{extra_runs}{runs(s)}</w:p>"
+    return f"<w:p><w:pPr>{ppr}</w:pPr>{extra_runs}{runs(s, color=color)}</w:p>"
 
 
-def body(s):
-    return para("BodyText", s)
+def body(s, color=None):
+    return para("BodyText", s, color=color)
+
+
+def body_parts(parts):
+    """A paragraph made of (text, colour) parts."""
+    return ('<w:p><w:pPr><w:pStyle w:val="BodyText"/></w:pPr>'
+            + "".join(runs(t, color=c) for t, c in parts) + "</w:p>")
 
 
 def h1(s):
@@ -91,21 +109,23 @@ TBLPR = ('<w:tblPr><w:tblW w:w="0pt" w:type="dxa"/><w:jc w:val="center"/><w:tblB
 
 
 def table(caption, header, rows, widths_pt, first_col_left=True):
-    def cell(text, w, head, left):
+    def cell(text, w, head, left, keep):
         style = "tablecolhead" if head else "tablecopy"
         jc = "" if head else f'<w:jc w:val="{"start" if left else "center"}"/>'
+        kn = "<w:keepNext/>" if keep else ""  # keep the table in one piece
         return (f'<w:tc><w:tcPr><w:tcW w:w="{w}pt" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'
-                f'<w:p><w:pPr><w:pStyle w:val="{style}"/>{jc}</w:pPr>{runs(text)}</w:p></w:tc>')
+                f'<w:p><w:pPr><w:pStyle w:val="{style}"/>{kn}{jc}</w:pPr>{runs(text)}</w:p></w:tc>')
 
-    def row(cells, head):
+    def row(cells, head, keep=True):
         trpr = '<w:trPr><w:cantSplit/>' + ('<w:tblHeader/>' if head else '') + '<w:jc w:val="center"/></w:trPr>'
         return "<w:tr>" + trpr + "".join(
-            cell(c, w, head, first_col_left and i == 0) for i, (c, w) in enumerate(zip(cells, widths_pt))) + "</w:tr>"
+            cell(c, w, head, first_col_left and i == 0, keep) for i, (c, w) in enumerate(zip(cells, widths_pt))) + "</w:tr>"
 
     grid = "<w:tblGrid>" + "".join(f'<w:gridCol w:w="{int(w * 20)}"/>' for w in widths_pt) + "</w:tblGrid>"
-    tbl = "<w:tbl>" + TBLPR + grid + row(header, True) + "".join(row(r, False) for r in rows) + "</w:tbl>"
+    tbl = "<w:tbl>" + TBLPR + grid + row(header, True) + "".join(row(r, False, k < len(rows) - 1) for k, r in enumerate(rows)) + "</w:tbl>"
     spacer = '<w:p><w:pPr><w:pStyle w:val="BodyText"/><w:spacing w:after="0pt"/></w:pPr></w:p>'
-    return para("tablehead", caption) + tbl + spacer
+    head = para("tablehead", caption).replace('<w:pPr><w:pStyle w:val="tablehead"/>', '<w:pPr><w:pStyle w:val="tablehead"/><w:keepNext/>')
+    return head + tbl + spacer
 
 
 IMAGES = []  # (rId, src path, media name)
@@ -150,10 +170,9 @@ def figure(path, caption):
 TITLE = ("Regional Greenhouse Gas Emissions from Load-Dependent Conversion Losses "
          "in Uninterruptible Power Supplies")
 
-AUTHORS = [("Admir Demir", "[[dept. name of organization]]", "[[name of organization]]",
-            "[[City, Country]]", "[[email address or ORCID]]"),
-           ("Malcolm Duerod", "[[dept. name of organization]]", "[[name of organization]]",
-            "[[City, Country]]", "[[email address or ORCID]]")]
+AUTHORS = [("Admir Demir", "*Voltium.ai*", "Sarajevo, Bosnia and Herzegovina", "admir.demir@voltium.ai"),
+           ("Malcolm Duerod", "*International Burch University*", "Sarajevo, Bosnia and Herzegovina",
+            "malcolm.duerod@ibu.edu.ba")]
 
 ABSTRACT = (
     "The greenhouse gas emissions caused by uninterruptible power supply conversion losses depend not only on "
@@ -187,17 +206,16 @@ P.append(body(
     "electricity annually. UPS efficiency also depends on loading: units selected with large reserve capacity "
     "for redundancy, growth or inrush currents often operate at 25–50% of their rating rather than near their "
     "most efficient point."))
-P.append(body(
-    "The environmental consequence of these losses depends on location. The same electricity consumption "
-    "causes different greenhouse gas emissions in grid regions with different generation mixes [1]. Reporting "
-    "energy losses alone therefore does not describe the operational climate impact of a UPS installation. "
-    "Studies of UPS efficiency commonly express losses as energy or cost, and where emissions are given, a "
-    "single average emission factor is often applied [[Malcolm: verify this claim and add 2–3 sentences on "
-    "prior work]] [2]–[4]."))
-P.append(body(
-    "This paper therefore asks how the location of an installation, through the regional electricity mix, "
-    "changes the emissions attributable to UPS losses, and how large this regional effect is compared with the "
-    "effects of loading and operating mode."))
+P.append(body_parts([
+    ("The environmental consequence of these losses depends on location. The same electricity consumption causes "
+     "different greenhouse gas emissions in grid regions with different generation mixes [1], [2]. Reporting "
+     "energy losses alone therefore does not describe the operational climate impact of a UPS installation. ", None),
+    ("Previous work has examined UPS selection and energy-efficiency criteria [3], the technical and policy "
+     "potential for reducing UPS energy use [4], and spatially resolved emission factors for electricity "
+     "consumption [2]. These strands are usually treated separately.", who("malcolm")),
+    (" This paper combines certified partial-load efficiency data with regional emission factors to compare the "
+     "influence of UPS loading, operating mode, product choice, and location on emissions attributable to "
+     "conversion losses.", None)]))
 P.append(body(
     "The contributions are: (i) a regional assessment of the emissions attributable to UPS losses across eGRID "
     "subregions chosen by a predefined rule; (ii) a comparison of this regional effect with the effects of "
@@ -208,6 +226,11 @@ P.append(body(
     "electricity losses only; manufacturing, batteries, cooling energy and end-of-life are outside its scope."))
 
 P.append(h1("Data Sources"))
+P.append(body(
+    "Only publicly available datasets published by a U.S. government agency were used: the ENERGY STAR "
+    "certification data and the eGRID emission database, both maintained by the U.S. Environmental Protection "
+    "Agency (EPA). Using certified, publicly reported data instead of individual manufacturers’ data sheets keeps "
+    "the analysis independent of vendor claims and allows it to be reproduced by others."))
 P.append(h2("ENERGY STAR UPS Data"))
 P.append(body(
     "The ENERGY STAR Certified Uninterruptible Power Supplies dataset (dataset identifier ifxy-2uty) was "
@@ -280,9 +303,8 @@ P.append(body(
     "Differences between load points were tested on the complete-case sample with the Friedman test [10], with "
     "Kendall’s *W* as effect size [11]. Pairwise comparisons used the Wilcoxon signed-rank test [12] with Holm "
     "correction [13], reporting the median paired difference and the matched-pairs rank-biserial correlation "
-    "*r*. Confidence intervals (95%) for the median-based losses and emissions were obtained by a percentile "
-    "bootstrap with 10 000 resamples of products [14]. All calculations were scripted in Python; the code is "
-    "available from the authors [[or: repository link after review]]."))
+    "*r*. Data extraction, cleaning, transformation and analysis were carried out by the authors in Python, and "
+    "all results were checked against the exported result tables. The code is available online [14]."))
 P.append(h2("Sensitivity Analyses"))
 P.append(body(
     "The analysis was repeated for (i) all products regardless of mode and rating, (ii) VFI-capable products of "
@@ -304,10 +326,10 @@ P.append(body(
     "reported."))
 P.append(table("Efficiency by Load Point (Principal Sample, n = 150)",
                ["Load (%)", "Mean (%)", "Median (%)", "25th pct. (%)", "75th pct. (%)"],
-               [["25", "[[t2]]", "94.80", "[[t2]]", "[[t2]]"],
-                ["50", "[[t2]]", "95.70", "[[t2]]", "[[t2]]"],
-                ["75", "[[t2]]", "95.80", "[[t2]]", "[[t2]]"],
-                ["100", "[[t2]]", "95.60", "[[t2]]", "[[t2]]"]],
+               [["25", "94.76", "94.80", "93.83", "95.80"],
+                ["50", "95.65", "95.70", "94.80", "96.48"],
+                ["75", "95.54", "95.80", "94.50", "96.60"],
+                ["100", "95.16", "95.60", "93.80", "96.48"]],
                [40, 45, 45, 50, 50], first_col_left=False))
 P.append(figure("results_vfi_10kw/fig1_efficiency_boxplot.png",
                 "Efficiency of the 150 products in the principal sample at each load point."))
@@ -332,15 +354,15 @@ P.append(body(
     "Table IV and Fig. 3 show the emissions attributable to these losses. For the median product at 25% "
     "loading, emissions ranged from 9.4 t CO_{2}e/yr in CAMX to 27.2 t/yr in SRMW. Because the emission rates "
     "of the selected subregions differ by a factor of 2.9, the same loss and the same efficiency improvement "
-    "translate into emissions that differ by the same factor. The 9.7 MWh/yr penalty of 25% loading "
-    "corresponds to about 1.9 t/yr in CAMX and 5.5 t/yr in SRMW [[verify against Table IV]]."))
+    "translate into emissions that differ by the same factor. The 9.65 MWh/yr penalty of 25% loading "
+    "corresponds to 1.88 t/yr in CAMX and 5.47 t/yr in SRMW."))
 P.append(table("Annual CO_{2}e Emissions from Conversion Losses (t/yr, Median Product)",
                ["Region", "Rate (lb/MWh)", "25%", "50%", "75%", "100%"],
-               [["CAMX", "[[t4]]", "9.37", "[[t4]]", "[[t4]]", "[[t4]]"],
-                ["NEWE", "[[t4]]", "[[t4]]", "[[t4]]", "[[t4]]", "[[t4]]"],
-                ["SPNO", "[[t4]]", "[[t4]]", "[[t4]]", "[[t4]]", "[[t4]]"],
-                ["SRMW", "[[t4]]", "27.21", "[[t4]]", "[[t4]]", "[[t4]]"],
-                ["U.S.", "[[t4]]", "[[t4]]", "[[t4]]", "[[t4]]", "[[t4]]"]],
+               [["CAMX", "429.98", "9.37", "7.68", "7.49", "7.86"],
+                ["NEWE", "543.18", "11.84", "9.70", "9.46", "9.93"],
+                ["SPNO", "867.74", "18.91", "15.49", "15.12", "15.87"],
+                ["SRMW", "1248.58", "27.21", "22.29", "21.75", "22.83"],
+                ["U.S.", "770.88", "16.80", "13.76", "13.43", "14.10"]],
                [38, 48, 37, 37, 37, 37]))
 P.append(figure("results_vfi_10kw/fig3_regional_co2e.png",
                 "Annual CO_{2}e emissions attributable to UPS conversion losses by eGRID subregion and UPS "
@@ -349,10 +371,10 @@ P.append(h2("Attributed Versus Avoided Emissions"))
 P.append(body(
     "Total-output rates attribute to the UPS its share of average grid emissions, whereas non-baseload rates "
     "approximate the emissions avoided when consumption is reduced. Across loadings, product interquartile "
-    "ranges and selected regions, the principal sample gave 6.0–32.8 t/yr with total-output rates and "
-    "12.4–50.0 t/yr with non-baseload rates. Estimates of the emissions avoided by an efficiency improvement "
-    "are therefore higher than the attributed average suggests [[verify per-region values in "
-    "emissions_tidy.csv]]."))
+    "ranges and selected regions, the principal sample gave 6.01–32.79 t/yr with total-output rates and "
+    "12.44–50.02 t/yr with non-baseload rates. Estimates based on non-baseload rates are therefore higher for "
+    "the selected cases, but they answer a different question and should not replace total-output rates in a "
+    "location-based inventory."))
 P.append(h2("Operating Mode and Sample"))
 P.append(body(
     "Table V compares the samples. The loading penalty stayed between 7.1 and 11.1 MWh/yr in every sample, "
@@ -376,20 +398,20 @@ P.append(body(
     "emissions by a factor of almost three; product selection mattered as much as loading, since the "
     "interquartile range of products exceeded the loading penalty. For an operator with several sites, "
     "right-sizing or efficiency upgrades therefore reduce emissions most in high-emission subregions such as "
-    "SRMW, and an inventory that applies one average factor to all sites misstates where the emissions occur."))
+    "SRMW, and an inventory that applies one average factor to all sites misstates where the emissions occur.", color=who("both")))
 P.append(body(
     "These results support checking efficiency across the expected operating range during UPS selection, "
     "using modular architectures where they keep modules near their efficient load, and monitoring actual "
     "loading after installation. They do not argue for removing reserve capacity, which is driven by "
     "redundancy, maintenance and safety requirements. Total-output rates estimate the average emissions "
     "attributable to electricity use, whereas non-baseload rates indicate emissions that may be avoided by "
-    "reducing it; the two answer different questions and are reported separately."))
+    "reducing it; the two answer different questions and are reported separately.", color=who("both")))
 P.append(body(
     "The study has limitations. Certified efficiencies come from standardized tests and may differ from field "
     "operation under varying temperature, power factor, battery state and ageing. Annual average emission "
     "rates do not capture hourly variation. Constant loads simplify real demand profiles, and the cooling "
     "energy needed to remove the dissipated heat is excluded, so the facility-level effect is likely larger. "
-    "Finally, the analysis covers operational emissions only and is not a life-cycle assessment."))
+    "Finally, the analysis covers operational emissions only and is not a life-cycle assessment.", color=who("both")))
 
 P.append(h1("Conclusion"))
 P.append(body(
@@ -400,30 +422,40 @@ P.append(body(
     "2.9 between the selected U.S. subregions, and non-baseload rates gave higher estimates of avoidable "
     "emissions. Efficiency measures for UPS systems should therefore be prioritized and reported with "
     "region-specific emission rates, alongside reliability, redundancy and safety requirements. Future work "
-    "should use measured load profiles, include cooling energy and apply hourly emission factors."))
+    "should use measured load profiles, include cooling energy and apply hourly emission factors.", color=who("both")))
 
 P.append(para("Heading5", "Acknowledgment"))
 P.append(body(
-    "[[Confirm against the INFOTEH and IEEE rules: The authors used a generative AI assistant (Claude, "
-    "Anthropic) to help write the analysis code and edit the manuscript text. All data processing, results and "
-    "text were checked and verified by the authors, who take full responsibility for the content.]]"))
+    "This research received no external funding. Voltium.ai, the first author’s affiliation, did not fund or "
+    "influence the study design, analysis or conclusions.", color=who("both")))
+P.append(body(
+    "The authors designed the study and carried out the data extraction, cleaning and analysis. Claude "
+    "(Anthropic) was used to assist with language editing and with writing parts of the analysis code. The "
+    "authors reviewed and verified all code, calculations, results, references and manuscript text, and take "
+    "full responsibility for the content.", color=who("both")))
 
 P.append(para("Heading5", "References"))
 REFS = [
-    "World Resources Institute, “GHG Protocol Scope 2 guidance,” Washington, DC, USA, 2015.",
-    "[[Malcolm: peer-reviewed paper on UPS efficiency at partial load]]",
-    "[[Malcolm: peer-reviewed paper on UPS sizing, modular or redundant UPS]]",
-    "[[Malcolm: peer-reviewed paper on location-based electricity emissions]]",
+    "M. Sotos, “GHG Protocol Scope 2 guidance,” World Resources Institute, Washington, DC, USA, 2015.",
+    "T. Ghosh, W. W. Ingwersen, M. Jamieson, T. R. Hawkins, S. Cashman, T. Hottle, A. Carpenter, and K. Richa, "
+    "“Derivation and assessment of regional electricity generation emission factors in the USA,” *Int. J. Life "
+    "Cycle Assess.*, vol. 28, pp. 156–171, 2023, doi: 10.1007/s11367-022-02113-1.",
+    "A. Moreno-Muñoz, J. J. G. de la Rosa, J. M. Flores-Arias, F. J. Bellido-Outerino, and A. Gil-de-Castro, "
+    "“Energy efficiency criteria in uninterruptible power supply selection,” *Applied Energy*, vol. 88, no. 4, "
+    "pp. 1312–1321, 2011, doi: 10.1016/j.apenergy.2010.08.017.",
+    "P. Moura, C. Nuttall, B. Harrison, C. Jehle, and A. T. de Almeida, “Energy savings potential of "
+    "uninterruptible power supplies in European Union,” *Energy Efficiency*, vol. 9, pp. 993–1013, 2016, "
+    "doi: 10.1007/s12053-015-9406-7.",
     "U.S. Environmental Protection Agency, “ENERGY STAR certified uninterruptible power supplies,” dataset "
     "ifxy-2uty. Accessed: Dec. 3, 2026. [Online]. Available: https://data.energystar.gov/resource/ifxy-2uty",
-    "U.S. Environmental Protection Agency, “ENERGY STAR program requirements for uninterruptible power "
-    "supplies, version 2.0,” [[year; verify version and test-method title]].",
-    "[[verify edition]] *Uninterruptible Power Systems (UPS) – Part 3: Method of Specifying the Performance "
-    "and Test Requirements*, IEC 62040-3, [[year]].",
+    "U.S. Environmental Protection Agency, “ENERGY STAR program requirements product specification for "
+    "uninterruptible power supplies, version 2.0,” May 2017.",
+    "*Uninterruptible Power Systems (UPS) – Part 3: Method of Specifying the Performance and Test "
+    "Requirements*, IEC 62040-3:2011, 2nd ed., 2011.",
     "U.S. Environmental Protection Agency, “Emissions & Generation Resource Integrated Database (eGRID2023), "
     "revision 2,” Jun. 2025. [Online]. Available: https://www.epa.gov/egrid",
-    "U.S. Environmental Protection Agency, “eGRID2023 technical guide,” [[year; verify title]]. [Online]. "
-    "Available: https://www.epa.gov/egrid",
+    "U.S. Environmental Protection Agency, “eGRID2023 technical guide,” Jan. 2025. [Online]. Available: "
+    "https://www.epa.gov/egrid",
     "M. Friedman, “The use of ranks to avoid the assumption of normality implicit in the analysis of "
     "variance,” *J. Amer. Statist. Assoc.*, vol. 32, no. 200, pp. 675–701, 1937.",
     "M. G. Kendall and B. Babington Smith, “The problem of *m* rankings,” *Ann. Math. Statist.*, vol. 10, "
@@ -432,12 +464,12 @@ REFS = [
     "1945.",
     "S. Holm, “A simple sequentially rejective multiple test procedure,” *Scand. J. Statist.*, vol. 6, no. 2, "
     "pp. 65–70, 1979.",
-    "B. Efron and R. J. Tibshirani, *An Introduction to the Bootstrap*. New York, NY, USA: Chapman & Hall, "
-    "1993.",
+    "A. Demir and M. Duerod, “ups-loss-emissions: Analysis code for UPS conversion losses and regional "
+    "emissions,” GitHub repository, 2026. [Online]. Available: https://github.com/DemirAdmir/ups-loss-emissions",
 ]
 for r in REFS:
     P.append(f'<w:p><w:pPr><w:pStyle w:val="references"/><w:ind w:start="17.70pt" w:hanging="17.70pt"/>'
-             f"</w:pPr>{runs(r)}</w:p>")
+             f"</w:pPr>{runs(r, color=who('malcolm'))}</w:p>")
 
 # ------------------------------------------------------------------ splice
 def para_start(pos):
@@ -447,7 +479,14 @@ def para_start(pos):
 # Title
 i = x.index("Paper Title")
 s, e = para_start(i), x.index("</w:p>", i) + 6
-x = x[:s] + f'<w:p><w:pPr><w:pStyle w:val="papertitle"/></w:pPr>{runs(TITLE)}</w:p>' + x[e:]
+banner = ''
+if REVIEW:
+    banner = ('<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="6pt"/></w:pPr>'
+              + run('REVIEW COPY – ', bold=True, size=18)
+              + run('red: Malcolm', size=18, color=WHO_COLOR['malcolm']) + run('   •   ', size=18)
+              + run('green: Admir and Malcolm together', size=18, color=WHO_COLOR['both'])
+              + run('   •   black: Admir', size=18) + '</w:p>')
+x = x[:s] + banner + f'<w:p><w:pPr><w:pStyle w:val="papertitle"/></w:pPr>{runs(TITLE, color=who("both"))}</w:p>' + x[e:]
 
 # Remove sub-title note
 i = x.index("Sub-titles are not captured")
@@ -460,14 +499,13 @@ s = para_start(i)
 cols = x.index('<w:cols w:num="3"', s)
 e = para_start(cols)
 auth = []
-for k, (name, dept, org, city, mail) in enumerate(AUTHORS):
+for k, (name, *lines) in enumerate(AUTHORS):
     sz = 18
     br = "<w:r><w:br/></w:r>"
     colbr = ""  # the continuous two-column section balances one author per column
     auth.append(
         f'<w:p><w:pPr><w:pStyle w:val="Author"/><w:spacing w:before="5pt" w:beforeAutospacing="1"/></w:pPr>'
-        f"{runs(name, size=sz)}{br}{runs(dept, size=sz)}{br}{runs(org, size=sz)}{br}"
-        f"{runs(city, size=sz)}{br}{runs(mail, size=sz)}{colbr}</w:p>")
+        f"{runs(name, size=sz)}" + "".join(f"{br}{runs(l, size=sz)}" for l in lines) + "</w:p>")
 x = x[:s] + "".join(auth) + x[e:]
 x = x.replace('<w:cols w:num="3" w:space="36pt"/>', '<w:cols w:num="2" w:space="36pt"/>')
 # drop the stray column break that sat in the second (empty) author section
@@ -480,8 +518,8 @@ s = para_start(i)
 j = x.index("IEEE conference templates contain guidance text")
 f = para_start(j)
 abstract = (f'<w:p><w:pPr><w:pStyle w:val="Abstract"/></w:pPr>{run("Abstract", italic=True)}{run("—")}'
-            f"{runs(ABSTRACT)}</w:p>")
-keywords = f'<w:p><w:pPr><w:pStyle w:val="Keywords"/></w:pPr>{run("Keywords—")}{runs(KEYWORDS)}</w:p>'
+            f"{runs(ABSTRACT, color=who('both'))}</w:p>")
+keywords = f'<w:p><w:pPr><w:pStyle w:val="Keywords"/></w:pPr>{run("Keywords—", color=who("both"))}{runs(KEYWORDS, color=who("both"))}</w:p>'
 x = x[:s] + abstract + keywords + "".join(P) + x[f:]
 
 # Final paragraph: keep its section properties, drop the red guidance text and the text box
