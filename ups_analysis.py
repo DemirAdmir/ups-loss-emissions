@@ -441,20 +441,18 @@ def main():
     pd.DataFrame(sens).round(4).to_csv(out / "sensitivity.csv", index=False)
 
     # ---- Figures
-    plt.rcParams.update({"font.size": 9, "figure.dpi": 300})
+    plt.rcParams.update({"font.size": 8, "font.family": "serif", "figure.dpi": 300})  # 8 pt labels per IEEE template
     fig, ax = plt.subplots(figsize=(3.5, 2.6))
     ax.boxplot([100 * complete[f"eff_{L}"] for L in LOADS], showfliers=True,
                flierprops={"markersize": 2})
     ax.set_xticks(range(1, 5), [f"{L}%" for L in LOADS])
     ax.set_xlabel("UPS loading (% of rated output)"); ax.set_ylabel("Efficiency (%)")
-    ax.set_title(f"n = {len(complete)} products (complete case)", fontsize=8)
     fig.tight_layout(); fig.savefig(out / "fig1_efficiency_boxplot.png"); plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(3.5, 2.6))
     med = t3["Annual loss MWh"]; lo = t3["Annual loss MWh (P75 eff)"]; hi = t3["Annual loss MWh (P25 eff)"]
     ax.bar(t3["UPS loading"], med, color="#4C72B0", yerr=[med - lo, hi - med], capsize=3)
     ax.set_xlabel("UPS loading (% of rated output)"); ax.set_ylabel("Annual conversion loss (MWh/yr)")
-    ax.set_title(f"{a.load_kw:g} kW constant load, {a.hours:g} h/yr; bars: median, whiskers: IQR", fontsize=7)
     fig.tight_layout(); fig.savefig(out / "fig2_annual_loss.png"); plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(7, 2.8))
