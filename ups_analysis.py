@@ -19,6 +19,7 @@ Optional:
   --min-kw 0                  Keep only UPS with rated output >= this (kW).
   --config min|max            ENERGY STAR tested configuration (default min).
   --mode lowest|highest       Input-dependency mode (default lowest = most protective).
+  --only-vfi                  Keep only products with a VFI (double-conversion) mode.
 
 The script prints the detected column names first. If any detection is wrong,
 edit COLUMN_OVERRIDES below and re-run.
@@ -111,7 +112,7 @@ def to_decimal(series):
     return np.where(s > 1.0, s / 100.0, s)
 
 
-def prepare_ups(path, min_kw, out, config="min", mode="lowest"):
+def prepare_ups(path, min_kw, out, config="min", mode="lowest", only_vfi=False):
     df = pd.read_csv(path) if str(path).lower().endswith(".csv") else pd.read_excel(path)
     cmap = detect_columns(df, config, mode)
     print(f"\nDetected UPS columns (configuration={config}, input-dependency mode={mode}):")
@@ -161,6 +162,11 @@ def prepare_ups(path, min_kw, out, config="min", mode="lowest"):
         bad = (d[f"eff_{L}"] <= 0) | (d[f"eff_{L}"] > 1)
         invalid += int(bad.sum())
         d.loc[bad, f"eff_{L}"] = np.nan
+    if only_vfi:
+        # Keep products that offer a VFI (double-conversion) normal mode; with
+        # --mode lowest their efficiencies are then measured in that mode.
+        d = d[d["dependency"].astype(str).str.contains("Voltage and Frequency Independent", case=False)]
+        flow.append(("Offers a VFI (double-conversion) mode", len(d)))
     if min_kw > 0:
         d = d[d["rated_kW"] >= min_kw]
         flow.append((f"Rated output >= {min_kw} kW", len(d)))
@@ -330,6 +336,8 @@ def main():
     ap.add_argument("--alt-hours", type=float, default=6000)
     ap.add_argument("--n-boot", type=int, default=10000)
     ap.add_argument("--min-kw", type=float, default=0)
+    ap.add_argument("--only-vfi", action="store_true",
+                    help="Keep only products with a VFI (double-conversion) normal mode")
     ap.add_argument("--config", choices=["min", "max"], default="min",
                     help="ENERGY STAR tested configuration (min or max)")
     ap.add_argument("--mode", choices=["lowest", "highest"], default="lowest",
@@ -340,7 +348,7 @@ def main():
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(a.seed)
 
-    d, complete, flow, meta = prepare_ups(a.ups, a.min_kw, out, a.config, a.mode)
+    d, complete, flow, meta = prepare_ups(a.ups, a.min_kw, out, a.config, a.mode, a.only_vfi)
     if len(complete) < 10:
         sys.exit(f"Only {len(complete)} complete-case products; too few for the planned analysis.")
 

@@ -10,7 +10,7 @@ download them with the commands below and check the SHA-256 checksums.
 - URL: https://data.energystar.gov/resource/ifxy-2uty.csv?$limit=50000
 - Downloaded on: 2026-12-03 (10:49 CET)
 - Saved as: `data/raw/energystar_ups.csv` (973 KB)
-- Records: _fill in from Table I "Original download"_
+- Records: 911 (898 after one record per brand + model; 684 after collapsing identical product families; 637 complete at all four load points)
 - SHA-256: `000210981f0da57636b1ff497ec9c86ed2bc4c04e015476f44f9a7af30f6a537`
 - Download command:
   ```bash
