@@ -444,7 +444,7 @@ def main():
     plt.rcParams.update({"font.size": 8, "font.family": "serif", "figure.dpi": 300})  # 8 pt labels per IEEE template
     fig, ax = plt.subplots(figsize=(3.5, 2.6))
     ax.boxplot([100 * complete[f"eff_{L}"] for L in LOADS], showfliers=True,
-               flierprops={"markersize": 2})
+               flierprops={"markersize": 2}, medianprops={"color": "black"})
     ax.set_xticks(range(1, 5), [f"{L}%" for L in LOADS])
     ax.set_xlabel("UPS loading (% of rated output)"); ax.set_ylabel("Efficiency (%)")
     fig.tight_layout(); fig.savefig(out / "fig1_efficiency_boxplot.png"); plt.close(fig)
@@ -455,13 +455,18 @@ def main():
     ax.set_xlabel("UPS loading (% of rated output)"); ax.set_ylabel("Annual conversion loss (MWh/yr)")
     fig.tight_layout(); fig.savefig(out / "fig2_annual_loss.png"); plt.close(fig)
 
-    fig, ax = plt.subplots(figsize=(7, 2.8))
-    w = 0.8 / len(LOADS); x = np.arange(len(regions))
-    for k, L in enumerate(LOADS):
-        ax.bar(x + (k - 1.5) * w, t4[f"{L}% load t"], w, label=f"{L}% loading")
-    ax.set_xticks(x, regions); ax.set_xlabel("eGRID subregion")
-    ax.set_ylabel("Annual CO$_2$e (t/yr)"); ax.legend(fontsize=7, ncol=4)
-    fig.tight_layout(); fig.savefig(out / "fig3_regional_co2e.png"); plt.close(fig)
+    # Fig. 3 in two shapes: page-wide (LaTeX figure*) and single-column (Word).
+    for fname, size, ncol in [("fig3_regional_co2e.png", (7, 2.8), 4),
+                              ("fig3_regional_co2e_col.png", (3.5, 2.8), 2)]:
+        fig, ax = plt.subplots(figsize=size)
+        w = 0.8 / len(LOADS); x = np.arange(len(regions))
+        for k, L in enumerate(LOADS):
+            ax.bar(x + (k - 1.5) * w, t4[f"{L}% load t"], w, label=f"{L}% loading")
+        ax.set_xticks(x, regions); ax.set_xlabel("eGRID subregion")
+        ax.set_ylabel("Annual CO$_2$e (t/yr)")
+        ax.set_ylim(0, 1.3 * float(t4[[f"{L}% load t" for L in LOADS]].to_numpy().max()))
+        ax.legend(fontsize=7, ncol=ncol, loc="upper left", frameon=False)
+        fig.tight_layout(); fig.savefig(out / fname); plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(3.5, 2.6))
     ax.fill_between(LOADS, t3["Annual loss MWh (P75 eff)"], t3["Annual loss MWh (P25 eff)"], alpha=.3,
