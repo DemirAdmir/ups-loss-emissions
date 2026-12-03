@@ -230,3 +230,5 @@ results/*
 !data/raw/.gitkeep
 !data/clean/.gitkeep
 !results/.gitkeep
+results*/
+.DS_Store
