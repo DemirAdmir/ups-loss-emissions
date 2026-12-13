@@ -232,3 +232,4 @@ results/*
 !results/.gitkeep
 results*/
 .DS_Store
+.pytest_cache/
