@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-UPS conversion losses and regional CO2e: full analysis for the INFOTEH paper.
-
+UPS conversion losses and regional CO2e
 Produces every number, table and figure the draft leaves as a placeholder.
 
 Usage
@@ -39,6 +38,10 @@ import matplotlib.pyplot as plt
 
 LOADS = [25, 50, 75, 100]
 LB_TO_KG = 0.453592
+
+# The same certified products are listed under more than one brand name.
+# Liebert is a Vertiv brand; ENERGY STAR lists identical models under both.
+BRAND_ALIASES = {"Liebert": "Vertiv", "Vertiv, Liebert": "Vertiv", "Liebert, Vertiv": "Vertiv"}
 
 # Fill these in if automatic detection picks the wrong column (exact column names).
 COLUMN_OVERRIDES = {
@@ -147,6 +150,7 @@ def prepare_ups(path, min_kw, out, config="min", mode="lowest", only_vfi=False):
         d[f"eff_{L}"] = to_decimal(df[cmap[f"eff_{L}"]])
 
     effcols = [f"eff_{L}" for L in LOADS]
+    d["manufacturer"] = d["manufacturer"].replace(BRAND_ALIASES)
     d = d.drop_duplicates(subset=["manufacturer", "model"])
     flow.append(("One record per manufacturer + model", len(d)))
 
@@ -190,9 +194,9 @@ def prepare_ups(path, min_kw, out, config="min", mode="lowest", only_vfi=False):
     long.drop(columns="load").to_csv(out / "ups_long_format.csv", index=False)
 
     meta = {"invalid_values_set_missing": invalid, "family_duplicates_removed": n_family,
-            "n_manufacturers": int(d["manufacturer"].nunique()),
-            "rated_kW_min": float(d["rated_kW"].min()), "rated_kW_max": float(d["rated_kW"].max()),
-            "rated_kW_median": float(d["rated_kW"].median())}
+            "n_manufacturers": int(complete["manufacturer"].nunique()),
+            "rated_kW_min": float(complete["rated_kW"].min()), "rated_kW_max": float(complete["rated_kW"].max()),
+            "rated_kW_median": float(complete["rated_kW"].median())}
     if meta["rated_kW_max"] < 0.05:
         print("WARNING: rated outputs look like kW were divided by 1000 twice; check units.")
     return d, complete, flow_df, meta

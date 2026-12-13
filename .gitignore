@@ -233,3 +233,9 @@ results/*
 results*/
 .DS_Store
 .pytest_cache/
+paper/*.docx
+paper/main.tex
+paper/word_build/
+paper/*.docx
+paper/main.tex
+paper/word_build/
